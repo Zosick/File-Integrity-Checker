@@ -1,0 +1,19 @@
+# -----------------------------------------------------------------
+# Runtime Requirements
+#
+# (This application has no external runtime dependencies
+# and only uses the Python standard library.)
+# -----------------------------------------------------------------
+
+
+# -----------------------------------------------------------------
+# Development & Build Requirements
+# -----------------------------------------------------------------
+
+# For building the .exe file
+pyinstaller
+
+# For running the test suite
+pytest
+pytest-mock
+rich

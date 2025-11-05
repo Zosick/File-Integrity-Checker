@@ -1,0 +1,28 @@
+Start
+  │
+  ├─> Choose Mode
+  │       ├─ CLI Mode (sys.argv > 1)
+  │       │       ├─ Validate file path
+  │       │       ├─ Parse hash or hash file (optional)
+  │       │       └─ Process verification
+  │       │
+  │       └─ Interactive Mode
+  │               ├─ Prompt for hash or hash file
+  │               ├─ Prompt for file path
+  │               └─ Process verification
+  │
+Process Verification
+  │
+  ├─> Detect hash algorithms for each provided hash
+  │
+  ├─> Determine all algorithms to compute
+  │
+  ├─> Compute hashes for file
+  │       ├─ Read file in chunks
+  │       └─ Update hash objects
+  │
+  └─> Compare computed hashes to provided hashes
+          ├─ Match found? → ✅ Output success
+          └─ No match → ❌ Output mismatch info
+  │
+End / Repeat (if interactive mode)
