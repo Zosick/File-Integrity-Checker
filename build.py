@@ -8,7 +8,6 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.prompt import Prompt
 import shutil
-import glob
 import argparse
 import getpass
 import hashlib
@@ -32,8 +31,8 @@ def clean_build_artifacts():
             shutil.rmtree(DIST_PATH)
         if BUILD_PATH.exists():
             shutil.rmtree(BUILD_PATH)
-        for f in glob.glob("*.spec"):
-            Path(f).unlink()
+        for f in Path(".").glob("*.spec"):
+            f.unlink()
         console.print("[green]✓ Cleanup complete.[/green]")
     except Exception as e:
         console.print(f"[yellow]⚠ Could not clean everything: {e}[/yellow]")
@@ -169,7 +168,7 @@ def run_signing(exe_path, cli_password=None):
         return True
 
     except Exception as e:
-        console.print(f"[red]✗ Signing failed: {e}")
+        console.print(f"[red]✗ Signing failed: {e}[/red]")
         return False
 
 
@@ -182,12 +181,13 @@ def generate_and_save_hashes(exe_path):
         "SHA3-512": hashlib.sha3_512,
     }
 
-    results = {}
+    hashers = {name: algo() for name, algo in algorithms.items()}
     with open(exe_path, "rb") as f:
-        data = f.read()
-
-    for name, algo in algorithms.items():
-        results[name] = algo(data).hexdigest()
+        for chunk in iter(lambda: f.read(65536), b""):
+            for hasher in hashers.values():
+                hasher.update(chunk)
+                
+    results = {name: hasher.hexdigest() for name, hasher in hashers.items()}
 
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
 
@@ -233,11 +233,14 @@ def main():
         )
 
     if should_sign:
-        run_signing(EXE_PATH, cli_password=args.password)
+        if not run_signing(EXE_PATH, cli_password=args.password):
+            console.print("[red]✗ Build failed during signing step.[/red]")
+            return 1
 
     generate_and_save_hashes(EXE_PATH)
 
     console.rule("✅ Build Complete", style="bold green")
+    return 0
 
 
 if __name__ == "__main__":
