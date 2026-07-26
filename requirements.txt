@@ -1,9 +1,8 @@
 # -----------------------------------------------------------------
 # Runtime Requirements
-#
-# (This application has no external runtime dependencies
-# and only uses the Python standard library.)
 # -----------------------------------------------------------------
+PySide6
+
 
 
 # -----------------------------------------------------------------

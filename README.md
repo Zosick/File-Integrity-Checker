@@ -67,3 +67,7 @@ The build script supports signing the Windows executable with a `.pfx` certifica
 2.  Run the build script. It will automatically detect the `.pfx` file and prompt for a password.
 
 **Security Note**: You can provide the password with the `-p` argument (`python build.py -p your_password`). Be aware that this may save your password in your shell history.
+
+## Attributions
+
+The application icon (`favicon.ico`) was downloaded from [Magnific](https://magnific.com/) stock images.

@@ -57,8 +57,9 @@ def run_build():
     args.extend(
         [
             "--onefile",
-            "--console",
+            "--windowed",
             "--paths=src",
+            "--add-data=assets;assets",
             f"--name={EXE_NAME.replace('.exe','')}",
             "--clean",
             "--noconfirm",

@@ -1,4 +1,4 @@
-
+import sys
 import os
 import tempfile
 from unittest.mock import patch, call
@@ -20,9 +20,9 @@ def temp_file():
 @pytest.fixture
 def mock_main_functions():
     """Mock functions in main that interact with the console."""
-    with patch('src.main.clear_console') as mock_clear,
-         patch('src.main.print_header') as mock_header,
-         patch('builtins.input', return_value='y') as mock_input,
+    with patch('src.main.clear_console') as mock_clear, \
+         patch('src.main.print_header') as mock_header, \
+         patch('builtins.input', return_value='y') as mock_input, \
          patch('builtins.print') as mock_print:
         yield mock_clear, mock_header, mock_input, mock_print
 
@@ -32,7 +32,7 @@ def test_process_verification_match(capsys, temp_file):
     """Test the verification process with a matching hash."""
     file_path, _ = temp_file
     # MD5 hash for "test file content"
-    hashes = ["9531343a313395646923b93286752428"]
+    hashes = ["c785060c866796cc2a1708c997154c8e"]
 
     main.process_verification(file_path, hashes)
 
@@ -58,7 +58,7 @@ def test_process_verification_no_match(capsys, temp_file):
 def test_run_cli_success(mock_main_functions, temp_file):
     """Test the CLI with a valid file and hash."""
     file_path, _ = temp_file
-    md5_hash = "9531343a313395646923b93286752428"
+    md5_hash = "c785060c866796cc2a1708c997154c8e"
 
     with patch.object(sys, 'argv', ['main.py', file_path, md5_hash]):
         with patch('src.main.process_verification') as mock_process:

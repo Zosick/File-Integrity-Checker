@@ -3,7 +3,31 @@ import os
 import sys
 from typing import List, Tuple
 
+try:
+    from PySide6.QtWidgets import (
+        QApplication, QMainWindow, QWidget, QVBoxLayout, 
+        QLabel, QLineEdit, QPushButton, QTextEdit, QHBoxLayout
+    )
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QDragEnterEvent, QDropEvent, QIcon
+    HAS_GUI = True
+except ImportError:
+    HAS_GUI = False
+
+import sys
+from pathlib import Path
+
+def resource_path(relative_path):
+    """ Get absolute path to resource, works for dev and for PyInstaller """
+    try:
+        base_path = sys._MEIPASS
+    except AttributeError:
+        base_path = Path(__file__).parent.parent
+    return os.path.join(base_path, relative_path)
+
+sys.path.insert(0, str(Path(__file__).parent))
 import hash_utils as hu
+sys.path.pop(0)
 
 def clear_console():
     os.system('cls' if os.name == 'nt' else 'clear')
@@ -125,7 +149,7 @@ def process_verification(file_path: str, hashes: List[str]):
 
         if not hash_matched:
             if overall_match_found:
-                continue  # don't show false failure after success
+                continue
 
             print("=" * 60)
             print("  ❌ NO MATCH")
@@ -175,12 +199,186 @@ def run_cli():
 
     process_verification(file_path, hashes)
 
+if HAS_GUI:
+    class DropLabel(QLabel):
+        def __init__(self, parent=None):
+            super().__init__("Drag & Drop File Here", parent)
+            self.setAlignment(Qt.AlignCenter)
+            self.setStyleSheet("""
+                QLabel {
+                    border: 2px dashed #aaa;
+                    border-radius: 10px;
+                    padding: 20px;
+                    background-color: #f9f9f9;
+                    color: #555;
+                    font-size: 16px;
+                }
+            """)
+            self.setAcceptDrops(True)
+            self.file_path = None
+
+        def dragEnterEvent(self, event: QDragEnterEvent):
+            if event.mimeData().hasUrls():
+                event.acceptProposedAction()
+
+        def dropEvent(self, event: QDropEvent):
+            urls = event.mimeData().urls()
+            if urls:
+                path = urls[0].toLocalFile()
+                self.file_path = path
+                self.setText(f"Selected: {os.path.basename(path)}")
+
+    class FileVerifierWindow(QMainWindow):
+        def __init__(self):
+            super().__init__()
+            self.setWindowTitle("File Verifier")
+            self.setMinimumSize(500, 450)
+            
+            main_widget = QWidget()
+            self.setCentralWidget(main_widget)
+            layout = QVBoxLayout(main_widget)
+            layout.setContentsMargins(20, 20, 20, 20)
+            layout.setSpacing(15)
+            
+            title = QLabel("🧩 File Verifier")
+            title.setStyleSheet("font-size: 24px; font-weight: bold; color: #333;")
+            title.setAlignment(Qt.AlignCenter)
+            layout.addWidget(title)
+            
+            self.hash_input = QLineEdit()
+            self.hash_input.setPlaceholderText("Paste the official hash here...")
+            self.hash_input.setStyleSheet("padding: 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 5px;")
+            layout.addWidget(self.hash_input)
+            
+            self.drop_label = DropLabel(self)
+            layout.addWidget(self.drop_label)
+            
+            self.verify_btn = QPushButton("Verify File")
+            self.verify_btn.setStyleSheet("""
+                QPushButton {
+                    background-color: #0078D7;
+                    color: white;
+                    padding: 12px;
+                    border-radius: 5px;
+                    font-size: 16px;
+                    font-weight: bold;
+                    border: none;
+                }
+                QPushButton:hover {
+                    background-color: #005A9E;
+                }
+            """)
+            self.verify_btn.clicked.connect(self.verify_file)
+            layout.addWidget(self.verify_btn)
+            
+            self.result_box = QTextEdit()
+            self.result_box.setReadOnly(True)
+            self.result_box.setStyleSheet("""
+                QTextEdit {
+                    font-family: Consolas, monospace; 
+                    font-size: 14px; 
+                    background-color: #1e1e1e; 
+                    color: #d4d4d4;
+                    padding: 10px;
+                    border-radius: 5px;
+                }
+            """)
+            layout.addWidget(self.result_box)
+
+        def verify_file(self):
+            hash_text = self.hash_input.text().strip()
+            file_path = self.drop_label.file_path
+            
+            if not hash_text:
+                self.result_box.setText("⚠️ Please provide a hash to verify against.")
+                return
+                
+            if not file_path:
+                self.result_box.setText("⚠️ Please drag and drop a file to verify.")
+                return
+                
+            hashes, error = hu.parse_hash_input(hash_text)
+            if error:
+                self.result_box.setText(error)
+                return
+                
+            path, error = hu.validate_file_path(file_path)
+            if error:
+                self.result_box.setText(error)
+                return
+                
+            self.result_box.setText("⏳ Checking... Please wait.")
+            QApplication.processEvents()
+            
+            parsed_hashes = []
+            all_possible_algs = set()
+            for h in hashes:
+                algs_list, norm_hash = hu.detect_algorithm(h)
+                parsed_hashes.append((algs_list, norm_hash, h))
+                all_possible_algs.update(algs_list)
+                
+            compute_algs_set = all_possible_algs or set(a.upper() for a in hu.ALL_KNOWN_ALGS)
+            results = hu.compute_hashes(path, [a.lower() for a in compute_algs_set])
+            
+            if not results:
+                self.result_box.setText("❌ Could not compute hashes.")
+                return
+                
+            output = ""
+            overall_match_found = False
+            
+            for algs_list, norm_hash, original_hash in parsed_hashes:
+                hash_matched = False
+                if algs_list:
+                    for alg in algs_list:
+                        actual_hash = results.get(alg.upper())
+                        if actual_hash and actual_hash.lower() == norm_hash:
+                            output += "✅ VERIFIED\nThis file is official and undamaged.\n"
+                            output += f"\nMatched Algorithm: {alg.upper()}\nHash: {actual_hash}\n"
+                            overall_match_found = True
+                            hash_matched = True
+                            break
+                else:
+                    for actual_alg, actual_hash in results.items():
+                        if actual_hash.lower() == norm_hash:
+                            output += f"✅ VERIFIED (using {actual_alg.upper()})\nThis file is official and undamaged.\n"
+                            output += f"\nHash: {actual_hash}\n"
+                            overall_match_found = True
+                            hash_matched = True
+                            break
+                            
+                if not hash_matched:
+                    if not overall_match_found:
+                        output += "❌ NO MATCH\nThis file may be corrupted or from a different source.\n"
+                        output += f"\nProvided Hash: {norm_hash}\n"
+                        
+            if not overall_match_found:
+                output += "\n⚠️ Verification failed for all provided hashes."
+            else:
+                output += "\n✨ Verification complete."
+                
+            self.result_box.setText(output)
+
+def run_gui():
+    app = QApplication(sys.argv)
+    
+    icon_path = resource_path(os.path.join("assets", "hash.ico"))
+    if os.path.exists(icon_path):
+        app.setWindowIcon(QIcon(icon_path))
+        
+    window = FileVerifierWindow()
+    window.show()
+    sys.exit(app.exec())
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         run_cli()
     else:
-        try:
-            run_interactive()
-        except KeyboardInterrupt:
-            print("\n👋 Exiting.")
-            sys.exit(0)
+        if HAS_GUI:
+            run_gui()
+        else:
+            try:
+                run_interactive()
+            except KeyboardInterrupt:
+                print("\n👋 Exiting.")
+                sys.exit(0)
